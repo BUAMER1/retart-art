@@ -1,0 +1,4 @@
+export const hash=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))).map(x=>x.toString(16).padStart(2,'0')).join('');
+export const random=()=>Array.from(crypto.getRandomValues(new Uint8Array(32))).map(x=>x.toString(16).padStart(2,'0')).join('');
+export function cookie(c,name){return (c.request.headers.get('Cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(name+'='))?.slice(name.length+1)||'';}
+export async function customer(c){const t=cookie(c,'__Host-retart-session');if(!/^[a-f0-9]{64}$/.test(t))return null;return c.env.DB.prepare('SELECT customers.id,customers.name,customers.email FROM customer_sessions JOIN customers ON customers.id=customer_sessions.customer_id WHERE token_hash=? AND expires_at>?').bind(await hash(t),Math.floor(Date.now()/1000)).first();}
