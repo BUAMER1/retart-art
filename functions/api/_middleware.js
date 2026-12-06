@@ -10,7 +10,9 @@ export async function onRequest(c){
  const method=c.request.method;
  const checkout=path==='/api/orders'&&method==='POST';
  const admin=(path==='/api/orders'&&['GET','PATCH','DELETE','HEAD'].includes(method))||(path==='/api/products'&&method==='PUT')||(path==='/api/product-image'&&method==='POST')||(path==='/api/receipt'&&['GET','HEAD'].includes(method));
- if(!checkout&&!admin)return c.next();
+ const account=path==='/api/account'&&method==='POST';
+ const tracking=path==='/api/track'&&method==='POST';
+ if(!checkout&&!admin&&!account&&!tracking)return c.next();
  try{
   const ip=c.request.headers.get('CF-Connecting-IP');
   if(!ip)return response(503,'security unavailable');
@@ -25,7 +27,7 @@ export async function onRequest(c){
     return retry?response(429,'too many attempts',retry):response(401,'unauthorized');
    }
   }else{
-   const retry=await consume(c.env.DB,'checkout:'+key,5,60);
+   const retry=await consume(c.env.DB,(account?'account:':tracking?'tracking:':'checkout:')+key,account?20:tracking?30:5,60);
    if(retry)return response(429,'too many requests',retry);
   }
   if(Math.random()<0.02)c.waitUntil(c.env.DB.prepare('DELETE FROM rate_limits WHERE expires_at<=?').bind(Math.floor(Date.now()/1000)).run().catch(()=>{}));
