@@ -238,7 +238,7 @@ footer { color: var(--muted); font-size: .85rem; padding-top: 10px; border-top: 
       <button id="btnAr" type="button" aria-pressed="true">عربي</button>
       <button id="btnEn" type="button" aria-pressed="false">EN</button>
     </div>
-  <a href="/account.html" style="color:#f4c430;padding:6px;white-space:nowrap" aria-label="حسابي">حسابي / Account</a><a id="myOrdersLink" href="/my-orders.html" style="color:#f4c430;font-weight:700;white-space:nowrap;text-decoration:none;padding:6px;font-size:14px">طلباتي</a></header>
+  <a id="myOrdersLink" href="/my-orders.html" style="color:#f4c430;font-weight:700;white-space:nowrap;text-decoration:none;padding:6px;font-size:14px">طلباتي المحفوظة</a></header>
 
   <section class="hero" id="hero">
     <canvas id="sky" aria-hidden="true"></canvas>
@@ -1010,4 +1010,4 @@ document.getElementById('chkPhone').addEventListener('input',e=>{e.target.value=
 startCatalog();
 </script>
 <script>function retartRemember(token,number){try{if(!/^[a-f0-9-]{72}$/.test(token)||!/^RT-[A-F0-9]+$/i.test(number))return false;let rows;try{rows=JSON.parse(localStorage.getItem('retart-orders-v1')||'[]')}catch{rows=[]}if(!Array.isArray(rows))rows=[];rows=rows.filter(x=>x&&x.token!==token);rows.unshift({token,number});localStorage.setItem('retart-orders-v1',JSON.stringify(rows));return true}catch{return false}}
-function ordersLabel(){document.getElementById('myOrdersLink').textContent=document.documentElement.lang==='en'?'My orders':'طلباتي'}ordersLabel();new MutationObserver(ordersLabel).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});</script></body></html>
+function ordersLabel(){document.getElementById('myOrdersLink').textContent=document.documentElement.lang==='en'?'Saved orders':'طلباتي المحفوظة'}ordersLabel();new MutationObserver(ordersLabel).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});</script></body></html>

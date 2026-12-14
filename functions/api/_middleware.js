@@ -8,6 +8,7 @@ async function consume(db,key,limit,seconds){
 export async function onRequest(c){
  const path=new URL(c.request.url).pathname.replace(/\/+$/,'');
  const method=c.request.method;
+ if(path==='/api/customer-session')return response(410,'account service retired');
  const checkout=path==='/api/orders'&&method==='POST';
  const admin=(path==='/api/orders'&&['GET','PATCH','DELETE','HEAD'].includes(method))||(path==='/api/products'&&method==='PUT')||(path==='/api/product-image'&&method==='POST')||(path==='/api/receipt'&&['GET','HEAD'].includes(method));
  const account=path==='/api/account'&&method==='POST';
