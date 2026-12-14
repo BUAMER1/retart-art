@@ -259,8 +259,8 @@ footer { color: var(--muted); font-size: .85rem; padding-top: 10px; border-top: 
       <a href="/" class="backlink">← RETART</a><h3 id="optTitle">اختر خيارات المنتج</h3>
       <div class="opt-row"><label id="optColorLabel"></label><select id="optColor"></select></div>
       <div class="opt-row"><label id="optSizeLabel"></label><select id="optSize"></select></div>
-      <div class="opt-row"><label id="optDetailLabel"></label><input id="optDetail" type="text" autocomplete="off" placeholder="أي تفاصيل إضافية للرسم؟"></div>
-      <div hidden class="opt-row"><label id="optAttachLabel"></label><input id="optAttach" type="file" accept="image/*"><span class="opt-hint" id="optAttachHint"></span></div>
+      <div class="opt-row"><label id="optDetailLabel"></label><input id="optDetail" type="text" autocomplete="off" maxlength="100"></div>
+      <div class="opt-row"><label for="optAttach" id="optAttachLabel"></label><input id="optAttach" type="file" accept="image/jpeg,image/png"><span class="opt-hint" id="optAttachHint"></span></div>
       <div class="gift-box" id="optGiftBox">
         <div class="gift-banner" id="optGiftBanner"></div>
         <label class="gift-label">
@@ -333,7 +333,7 @@ footer { color: var(--muted); font-size: .85rem; padding-top: 10px; border-top: 
         </label>
       </div>
 
-      <div class="field"><label for="notes" id="lblNotes"></label><textarea id="notes"></textarea></div>
+      <div hidden class="field"><label for="notes" id="lblNotes"></label><textarea id="notes"></textarea></div>
     </div>
     <div class="summary">
       <div class="sum-name" id="sumName"></div>
@@ -432,10 +432,10 @@ var T = {
     lblProd: "المنتج", lblNotes: "ملاحظات على التصميم",
     lblColor: "لون المق",
     lblSize: "المقاس",
-    lblAttach: "إرفاق الرسمة / الشعار",
+    lblAttach: "إرفاق صورة للتصميم (اختياري)",
     attachHint: "إتمام الطلب",
     colors: ["أسود", "أبيض"],
-    detail: { case: "موديل الجوال", other: "تفاصيل إضافية (اختياري)" },
+    detail: { case: "موديل الجوال", other: "" },
     giftBanner: "طلبك لشخص عزيز عليك؟<br>اختار تغليف يناسب المناسبه",
     giftWrapLabel: "إضافة تغليف هدايا للمناسبات (+10 ر.س)",
     sumSteps: ["إتمام الطلب", "أؤكد لك السعر والمدة.", "ادفع من الرابط، وأبدأ الرسم."],
@@ -474,10 +474,10 @@ var T = {
     lblProd: "Product", lblNotes: "Notes about the design",
     lblColor: "Mug Color",
     lblSize: "Size",
-    lblAttach: "Attach Drawing / Logo",
+    lblAttach: "Attach design image (optional)",
     attachHint: "Checkout",
     colors: ["Black", "White"],
-    detail: { case: "Phone model", other: "Extra details (optional)" },
+    detail: { case: "Phone model", other: "" },
     giftBanner: "Order for someone special?<br>Choose gift wrapping for the occasion",
     giftWrapLabel: "Add gift wrapping for occasions (+10 SAR)",
     sumSteps: ["Checkout", "I confirm price and timing.", "Pay with the link, then I start painting."],
@@ -525,6 +525,7 @@ var CART_STR = {
 var CS = function () { return CART_STR[lang]; };
 
 var cart = [];
+function designStore(action,key,value){return new Promise((resolve,reject)=>{const open=indexedDB.open('retart-designs',1);open.onupgradeneeded=()=>open.result.createObjectStore('images');open.onerror=()=>reject(open.error);open.onsuccess=()=>{const db=open.result;const tx=db.transaction('images',action==='get'?'readonly':'readwrite'),store=tx.objectStore('images');const req=action==='put'?store.put(value,key):action==='delete'?store.delete(key):store.get(key);tx.oncomplete=()=>{db.close();resolve(req.result)};tx.onerror=tx.onabort=()=>{db.close();reject(tx.error)}}});}
 function saveCart() { try { localStorage.setItem("retart-cart", JSON.stringify(cart)); localStorage.setItem("retart-gift",document.getElementById("giftWrap").checked?"1":"0"); } catch (e) {} }
 function loadCart() {
   try {
@@ -544,30 +545,36 @@ function priceOf(id, sizeIdx) {
   if (pr.sizes && sizeIdx != null && pr.sizes[sizeIdx]) return pr.sizes[sizeIdx].price;
   return pr.price;
 }
-function addToCart(id, color, sizeIdx) {
+async function addToCart(id, color, sizeIdx) {
   var pr = find(id);
   if (!pr) return;
   if (id === "mug" && !color) color = T[lang].colors[0];
   if (pr.sizes?.length && sizeIdx == null) { selected=id;document.getElementById('prodSel').value=id;setupOptionsFor(id);document.getElementById('optionsPanel').style.display='grid';document.getElementById('optionsPanel').classList.add('open');document.getElementById('optionsPanel').scrollIntoView({behavior:'smooth'});return; }
-  var detail = document.getElementById("optDetail").value.trim(), notes = document.getElementById("optNotes").value.trim(); var key = JSON.stringify([id,color,sizeIdx,detail,notes]), hit = null;
-  for (var i = 0; i < cart.length; i++) { if (cart[i].key === key) { hit = cart[i]; break; } }
-  if (hit) hit.qty = Math.min(100,hit.qty + 1);
-  else cart.push({ key: key, id: id, color: id === "mug" ? color : "", sizeIdx: pr.sizes?.length ? sizeIdx : null, sizeName: pr.sizes?.[sizeIdx]?.name || '', qty: 1, detail:detail, notes:notes });
-  saveCart(); renderCart();
+  var detail = id==='case'?document.getElementById('optDetail').value.trim():'';
+  if(id==='case'&&(!detail||detail.length>100)){alert(lang==='en'?'Enter your phone model':'أدخل موديل الجوال');return false;}
+  const f=document.getElementById('optAttach').files[0];let imageId='';
+  try{if(f){if(!['image/jpeg','image/png'].includes(f.type)||!f.size||f.size>5*1024*1024)throw Error('file');imageId=crypto.randomUUID();await designStore('put',imageId,f);}}
+  catch(e){alert(lang==='en'?'Choose a JPG or PNG up to 5 MB and allow browser storage.':'اختر صورة JPG أو PNG حتى 5 ميجابايت وتأكد من السماح بالتخزين.');return false;}
+  var designNotes=document.getElementById("optNotes").value.trim().slice(0,500);
+  var key=JSON.stringify([id,color,sizeIdx,detail,imageId,designNotes]),hit=cart.find(i=>i.key===key);
+  if(hit)hit.qty=Math.min(100,hit.qty+1);else cart.push({key,id,color:id==='mug'?color:'',sizeIdx:pr.sizes?.length?sizeIdx:null,sizeName:pr.sizes?.[sizeIdx]?.name||'',qty:1,detail,imageId,designNotes});
+  try{localStorage.setItem('retart-cart',JSON.stringify(cart));}catch{if(hit)hit.qty--;else cart.pop();if(imageId)designStore('delete',imageId).catch(()=>{});alert('تعذر حفظ السلة');return false;}
+  saveCart();renderCart();
   var fab = document.getElementById("cartFab");
   fab.classList.remove("bump"); void fab.offsetWidth; fab.classList.add("bump");
+  return true;
 }
 function changeQty(key, delta) {
   for (var i = 0; i < cart.length; i++) {
     if (cart[i].key === key) {
       cart[i].qty = Math.min(100,cart[i].qty + delta);
-      if (cart[i].qty <= 0) cart.splice(i, 1);
+      if (cart[i].qty <= 0) {if(cart[i].imageId)designStore('delete',cart[i].imageId).catch(()=>{});cart.splice(i, 1);}
       break;
     }
   }
   saveCart(); renderCart();
 }
-function removeItem(key) { cart = cart.filter(function (x) { return x.key !== key; }); saveCart(); renderCart(); }
+function removeItem(key) { const old=cart.find(x=>x.key===key);if(old?.imageId)designStore('delete',old.imageId).catch(()=>{});cart = cart.filter(function (x) { return x.key !== key; }); saveCart(); renderCart(); }
 function cartCount() { var n = 0; cart.forEach(function (it) { n += it.qty; }); return n; }
 function giftFee() {
   var cb = document.getElementById("giftWrap");
@@ -614,7 +621,7 @@ function renderCart() {
     return '<div class="cart-item">' +
       '<div class="ci-art">' + ART[it.id] + '</div>' +
       '<div class="ci-info">' +
-        '<div class="ci-name">' + esc(itemName(it)) + '</div><small>'+esc([it.detail,it.notes].filter(Boolean).join(' · '))+'</small>' +
+        '<div class="ci-name">' + esc(itemName(it)) + '</div><small>'+esc([it.detail,it.designNotes,it.imageId?(lang==='en'?'Image attached':'صورة مرفقة'):''].filter(Boolean).join(' · '))+'</small>' +
         '<div class="ci-price">' + nf(priceOf(it.id, it.sizeIdx)) + ' ' + t.cur + '</div>' +
         '<div class="ci-qty">' +
           '<button class="q" type="button" data-act="dec" data-key="' + esc(it.key) + '" aria-label="-">&minus;</button>' +
@@ -763,6 +770,7 @@ function updateActions() {
   document.getElementById("sumName").textContent = fullName;
   document.getElementById("sumPrice").innerHTML = nf(prInfo.total) + " <span>" + t.cur + "</span>";
   document.getElementById("lblDetail").textContent = detailLabel(selected, t);
+  document.getElementById("detail").parentElement.style.display=selected==="case"?"flex":"none";
 
   var text = t.msg(name, prInfo.total, document.getElementById("detail").value.trim(), document.getElementById("notes").value.trim(), colorVal, sizeVal, isGift, fileVal);
   var acts = document.getElementById("actions");
@@ -773,12 +781,12 @@ function updateActions() {
   acts.innerHTML =
     '<button class="btn alt" type="button" id="addCurrent">' + CS().add + '</button>';
   var addCurrent = document.getElementById("addCurrent");
-  if (addCurrent) addCurrent.addEventListener("click", function () {
+  if (addCurrent) addCurrent.addEventListener("click", async function () {
     var si = null;
     if (find(selected).sizes?.length) si = parseInt(document.getElementById("sizeSel").value, 10) || 0;
     var col = (selected === "mug") ? document.getElementById("colorSel").value : "";
     if(document.getElementById("optGiftWrap").checked)document.getElementById("giftWrap").checked=true;
-    addToCart(selected, col, si);
+    if(!await addToCart(selected, col, si))return;
     location.href="/cart.html";
     document.getElementById("note").textContent = CS().added;
   });
@@ -884,22 +892,24 @@ function setupOptionsFor(id) {
   } else {
     document.getElementById("optColor").parentElement.style.display = "none";
   }
-  document.getElementById("optDetailLabel").textContent = id === "case" ? t.detail.case : t.detail.other;
+  document.getElementById("optDetailLabel").textContent = lang==='en'?'Phone model (required)':'موديل الجوال (إلزامي)';
+  document.getElementById("optDetail").parentElement.style.display=id==="case"?"flex":"none";
+  document.getElementById("optDetail").placeholder="";
   document.getElementById("optDetail").value = "";
-  document.getElementById("optAttachLabel").textContent = t.lblAttach;
-  document.getElementById("optAttachHint").textContent = t.attachHint;
+  document.getElementById("optAttachLabel").textContent = lang==='en'?'Attach design image (optional)':'إرفاق صورة للتصميم (اختياري)';
+  document.getElementById("optAttachHint").textContent = lang==='en'?'JPG/PNG · 5 MB max':'JPG/PNG · حتى 5 ميجابايت';
   document.getElementById("optAttach").value = "";
   document.getElementById("optGiftBanner").innerHTML = t.giftBanner;
   document.getElementById("optGiftWrapLabel").textContent = t.giftWrapLabel;
   document.getElementById("optGiftWrap").checked = false;
   document.getElementById("optNotesLabel").textContent = t.lblNotes;
   document.getElementById("optNotes").value = "";
-  document.getElementById("optAddBtn").onclick = function () {
+  document.getElementById("optAddBtn").onclick = async function () {
     var si = null;
     if (find(selected).sizes?.length) si = parseInt(document.getElementById("optSize").value, 10) || 0;
     var col = (selected === "mug") ? document.getElementById("optColor").value : "";
     if(document.getElementById("optGiftWrap").checked)document.getElementById("giftWrap").checked=true;
-    addToCart(selected, col, si);
+    if(!await addToCart(selected, col, si))return;
     location.href="/cart.html";
     document.getElementById("optionsPanel").style.display = "none";
     document.getElementById("optionsPanel").classList.remove("open");
@@ -986,13 +996,15 @@ async function cartOrderNowWithDetails() {
  if(!file||file.size>5*1024*1024||!['image/jpeg','image/png','application/pdf'].includes(file.type)){notice.textContent='اختر إيصال PDF أو PNG أو JPEG لا يتجاوز 5 MB';return;}
  btn.disabled=true;
  try {
- const data={customer_name:document.getElementById('chkName').value.trim(),phone:document.getElementById('chkPhone').value.trim(),city:document.getElementById('chkCity').value.trim(),address:document.getElementById('chkAddress').value.trim(),delivery:document.querySelector('input[name="delivery"]:checked').value,products:cart.map(({id,qty,color,sizeIdx,sizeName})=>({id,qty,color,sizeIdx,sizeName,expectedPrice:priceOf(id,sizeIdx)})),gift:!!giftFee(),notes:[document.getElementById('chkNotes').value,...cart.map(it=>[itemName(it),it.detail,it.notes].filter(Boolean).join(': '))].filter(Boolean).join(' | ')};
+ const data={customer_name:document.getElementById('chkName').value.trim(),phone:document.getElementById('chkPhone').value.trim(),city:document.getElementById('chkCity').value.trim(),address:document.getElementById('chkAddress').value.trim(),delivery:document.querySelector('input[name="delivery"]:checked').value,products:cart.map(({id,qty,color,sizeIdx,sizeName,detail,imageId})=>({id,qty,color,sizeIdx,sizeName,phoneModel:id==='case'?detail:'',imageId:imageId||'',expectedPrice:priceOf(id,sizeIdx)})),gift:!!giftFee(),notes:[document.getElementById('chkNotes').value,...cart.map(it=>[itemName(it),it.detail,it.designNotes||it.notes].filter(Boolean).join(': '))].filter(Boolean).join(' | ')};
  const form=new FormData();form.append('order',JSON.stringify(data));form.append('receipt',file);
+ let imageTotal=0;for(const it of cart){if(it.id==='case'&&!it.detail){notice.textContent='احذف الكفر من السلة وأضفه مجددًا مع موديل الجوال';return;}if(it.imageId){const img=await designStore('get',it.imageId);if(!img){notice.textContent='صورة التصميم غير موجودة، أعد إضافة المنتج';return;}imageTotal+=img.size;if(imageTotal>20*1024*1024){notice.textContent='إجمالي صور التصميم يجب ألا يتجاوز 20 ميجابايت';return;}form.append('design-'+it.imageId,img);}}
  notice.textContent='جاري التحقق الأمني...';form.append('turnstileToken',await retartVerify());
  const response=await fetch('/api/orders',{method:'POST',body:form});if(response.status===403)throw Error('verification');if(!response.ok)throw Error('save');const result=await response.json();
  const savedOrder=retartRemember(result.token,result.order_number);
  const link=document.createElement('a');link.href='/track.html#'+result.token;link.textContent=savedOrder?'تتبع طلبك — محفوظ في طلباتي':'تتبع طلبك — احفظ الرابط الخاص';link.className='btn';
  const amount=document.createElement('strong');amount.className='confirmed-total';amount.textContent='إجمالي الطلب: '+result.total+' ر.س';notice.replaceChildren(document.createTextNode('تم استلام طلبك '+result.order_number+' بنجاح. بانتظار مراجعة التحويل.'),amount,link);document.getElementById('finalSummary').hidden=true;
+ for(const it of cart)if(it.imageId)designStore('delete',it.imageId).catch(()=>{});
  cart=[];document.getElementById('giftWrap').checked=false;saveCart();renderCart();document.getElementById('paymentReceipt').value='';
  }catch(e){notice.textContent=e.message==='verification'?'تعذر التحقق الأمني. حاول مرة أخرى.':'تعذر تأكيد الطلب. تواصل معنا للتحقق قبل إعادة المحاولة.';}finally{if(retartWidget!==null)try{turnstile.reset(retartWidget);}catch{}btn.disabled=false;}
 }
