@@ -1,0 +1,1 @@
+export function onRequest(){const h=new Headers({'Cache-Control':'no-store','Content-Type':'application/json'});for(const n of ['session','nonce'])h.append('Set-Cookie',`__Host-retart-${n}=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0`);return new Response(JSON.stringify({error:'account service retired'}),{status:410,headers:h});}
